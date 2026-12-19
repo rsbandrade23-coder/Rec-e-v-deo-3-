@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Gravador Inteligente Pro</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --danger: #ef4444;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 12px; display: flex; justify-content: center; }
+    .app { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; padding-bottom: 40px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
+    .card-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 10px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+
+    .clock-box { text-align: center; }
+    .digital-clock { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+    .date-display { font-size: 0.9rem; color: var(--muted); margin-top: 2px; }
+    .clock-settings { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .clock-settings.active { display: flex; }
+
+    .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 600; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 0.8rem; }
+    .cal-day-name { color: var(--muted); font-weight: 600; padding-bottom: 4px; }
+    .cal-day { padding: 7px 0; border-radius: 8px; cursor: pointer; background: rgba(255,255,255,0.03); }
+    .cal-day:hover { background: var(--primary); }
+    .cal-day.today { border: 1px solid var(--primary); font-weight: bold; }
+    .cal-day.selected { background: var(--primary); color: #fff; font-weight: bold; }
+    .cal-day.empty { background: transparent; cursor: default; }
+
+    .media-wrapper { position: relative; width: 100%; aspect-ratio: 16/9; background: #020617; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    .audio-visualizer { display: none; flex-direction: column; align-items: center; gap: 10px; color: var(--primary); }
+    .audio-visualizer.active { display: flex; }
+    .rec-badge { position: absolute; top: 10px; left: 10px; background: rgba(239, 68, 68, 0.9); color: white; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; display: none; align-items: center; gap: 6px; z-index: 10; }
+    .rec-badge.active { display: flex; }
+    .dot { width: 8px; height: 8px; background: white; border-radius: 50%; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    select, input { width: 100%; background: #0f172a; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-size: 0.9rem; outline: none; }
+    select:focus, input:focus { border-color: var(--primary); }
+
+    button { border: none; border-radius: 10px; padding: 11px 14px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: white; }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); }
+    .btn-danger { background: var(--danger); }
+    .btn-success { background: var(--success); }
+    .btn-warning { background: var(--warning); color: #000; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+
+    .alert { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fecaca; padding: 12px; border-radius: 12px; font-size: 0.85rem; display: none; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .alert.active { display: flex; }
+
+    .schedule-status { font-size: 0.82rem; color: var(--warning); margin-top: 8px; text-align: center; font-weight: 600; }
+    #previewSection { display: none; }
+    #previewSection.active { display: block; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="card">
+    <div class="card-title">
+      <span>Relógio & Calendário</span>
+      <button type="button" class="btn-outline btn-sm" id="btnClockCfg">⚙️ Configurar</button>
+    </div>
+    <div class="clock-box">
+      <div class="digital-clock" id="clockDisplay">00:00:00</div>
+      <div class="date-display" id="dateDisplay">Carregando...</div>
+      <div class="clock-settings" id="clockSettings">
+        <button type="button" class="btn-outline btn-sm" id="btnToggleFmt">Formato: 24h</button>
+        <button type="button" class="btn-outline btn-sm" id="btnToggleSec">Segundos: ON</button>
+        <select id="tzSelect" style="width: auto; padding: 5px;">
+          <option value="local">Fuso Local</option>
+          <option value="America/Sao_Paulo">Brasília (GMT-3)</option>
+          <option value="UTC">UTC</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px;">
+      <div class="calendar-header">
+        <button type="button" class="btn-outline btn-sm" id="btnPrevMonth">◀</button>
+        <span id="calMonthYear">Mês Ano</span>
+        <button type="button" class="btn-outline btn-sm" id="btnNextMonth">▶</button>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Câmera & Microfone</span>
+      <button type="button" class="btn-primary btn-sm" id="btnRequestPerm">🔓 Permitir e Ativar</button>
+    </div>
+
+    <div class="alert" id="permAlert">
+      <strong>⚠️ Acesso bloqueado ou indisponível!</strong>
+      <span id="permErrorText">Permissão negada ou ambiente inseguro.</span>
+      <div class="grid-2">
+        <button type="button" class="btn-warning btn-sm" id="btnRetryPerm">🔄 Tentar Novamente</button>
+        <button type="button" class="btn-outline btn-sm" id="btnHelpPerm">ℹ️ Como Liberar</button>
+      </div>
+    </div>
+
+    <div class="media-wrapper">
+      <div class="rec-badge" id="recBadge"><div class="dot"></div> <span id="recTimer">00:00</span></div>
+      <video id="liveVideo" autoplay muted playsinline></video>
+      <div class="audio-visualizer" id="audioOnlyBox">
+        <span style="font-size: 2.5rem;">🎙️</span>
+        <span>Modo Somente Áudio Ativo</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Configurações de Gravação</div>
+    <div class="grid-2" style="margin-bottom: 10px;">
+      <div>
+        <label>Modo de Captura</label>
+        <select id="recordMode">
+          <option value="both">🎥 Vídeo + Áudio</option>
+          <option value="video">📹 Somente Vídeo</option>
+          <option value="audio">🎤 Somente Áudio</option>
+        </select>
+      </div>
+      <div>
+        <label>Câmera</label>
+        <select id="cameraFacing">
+          <option value="user">🤳 Frontal</option>
+          <option value="environment">📷 Traseira</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label>Melhoria de Qualidade & Áudio</label>
+      <select id="qualitySelect">
+        <option value="high">✨ Alta Qualidade (1080p + Supressão Ruído)</option>
+        <option value="medium" selected>⚖️ Balanceada (720p + Eco Cancelado)</option>
+        <option value="low">💾 Economia de Dados (480p)</option>
+      </select>
+    </div>
+
+    <div class="grid-2" style="margin-top: 12px;">
+      <button type="button" class="btn-danger" id="btnStart" disabled>⏺ Iniciar Gravação</button>
+      <button type="button" class="btn-outline" id="btnStop" disabled>⏹ Parar</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Agendar Gravação Automática</div>
+    <div class="grid-3">
+      <div>
+        <label>Data</label>
+        <input type="date" id="schedDate">
+      </div>
+      <div>
+        <label>Horário</label>
+        <input type="time" id="schedTime">
+      </div>
+      <div>
+        <label>Duração (seg)</label>
+        <input type="number" id="schedDuration" value="15" min="3" max="3600">
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top: 10px;">
+      <button type="button" class="btn-primary" id="btnSchedule">⏰ Agendar</button>
+      <button type="button" class="btn-outline" id="btnCancelSched">❌ Cancelar</button>
+    </div>
+    <div class="schedule-status" id="scheduleStatus">Nenhum agendamento ativo.</div>
+  </div>
+
+  <div class="card" id="previewSection">
+    <div class="card-title">Revisar Gravação</div>
+    <div class="media-wrapper" style="margin-bottom: 10px;">
+      <video id="playbackVideo" controls playsinline style="display:none;"></video>
+      <audio id="playbackAudio" controls style="display:none; width: 90%;"></audio>
+    </div>
+    <div class="grid-2">
+      <button type="button" class="btn-success" id="btnDownload">⬇️ Baixar Arquivo</button>
+      <button type="button" class="btn-primary" id="btnShare">📤 Compartilhar</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var is24h = true;
+  var showSec = true;
